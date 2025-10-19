@@ -14,6 +14,14 @@ function convertToSettingsObject(settingsRows: any[]) {
       case 'admin_email':
         settings.adminEmail = row.setting_value
         break
+      case 'search_sources':
+        try {
+          const parsed = JSON.parse(row.setting_value)
+          settings.searchSources = Array.isArray(parsed) ? parsed : []
+        } catch {
+          settings.searchSources = []
+        }
+        break
     }
     
     // Always take the latest updated_at
@@ -80,7 +88,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { price, adminEmail } = await request.json()
+    const { price, adminEmail, searchSources } = await request.json()
 
     // Validate price if provided
     if (price !== undefined && (typeof price !== 'number' || price <= 0)) {
@@ -119,6 +127,23 @@ export async function POST(request: NextRequest) {
       })
     }
 
+    // Handle search sources (array of strings: ['contacts','companies'])
+    if (searchSources !== undefined) {
+      if (!Array.isArray(searchSources)) {
+        return NextResponse.json(
+          { error: 'searchSources must be an array' },
+          { status: 400 }
+        )
+      }
+      const allowed = ['contacts', 'companies']
+      const filtered = searchSources.filter((s: any) => allowed.includes(s))
+      upsertOperations.push({
+        setting_key: 'search_sources',
+        setting_value: JSON.stringify(filtered),
+        updated_at: new Date().toISOString()
+      })
+    }
+
     // Use single upsert operation for all settings
     if (upsertOperations.length > 0) {
       const { error: upsertError } = await supabase
@@ -144,7 +169,7 @@ export async function POST(request: NextRequest) {
     const { data: settingsRows, error: fetchError } = await supabase
       .from('settings')
       .select('*')
-      .in('setting_key', ['price', 'admin_email'])
+      .in('setting_key', ['price', 'admin_email', 'search_sources'])
       .order('updated_at', { ascending: false })
 
     if (fetchError) {
@@ -158,12 +183,16 @@ export async function POST(request: NextRequest) {
     const settings = convertToSettingsObject(settingsRows || [])
     
     let message = 'Settings updated successfully'
-    if (price !== undefined && adminEmail !== undefined) {
+    if (price !== undefined && adminEmail !== undefined && searchSources !== undefined) {
+      message = 'Price, admin email and search sources updated successfully'
+    } else if (price !== undefined && adminEmail !== undefined) {
       message = 'Price and admin email updated successfully'
     } else if (price !== undefined) {
       message = 'Price updated successfully'
     } else if (adminEmail !== undefined) {
       message = 'Admin email updated successfully'
+    } else if (searchSources !== undefined) {
+      message = 'Search sources updated successfully'
     }
 
     return NextResponse.json({ 

@@ -84,6 +84,7 @@ type Settings = {
   price?: number
   adminEmail?: string
   updatedAt?: string
+  searchSources?: string[]
 }
 
 type SortField = 'orderNumber' | 'phoneNumber' | 'userEmail' | 'amount' | 'status' | 'paymentMethod' | 'createdAt' | 'phoneContact' | 'firstName' | 'lastName' | 'city' | 'id' | 'company' | 'zip' | 'street' | 'number' | 'phone' | 'www'
@@ -183,32 +184,34 @@ export default function AdminDashboard() {
     if (isHydrated) {
       // Force close any potentially stuck dialogs
       setIsContactDialogOpen(false)
-      
-      // Add safety class to body
-      document.body.classList.add('no-overlay')
-      
-      // Clear any portal-related elements that might be stuck
-      const portals = document.querySelectorAll('[data-radix-dialog-overlay]')
-      portals.forEach(portal => {
-        if (portal.parentNode) {
-          portal.parentNode.removeChild(portal)
-        }
-      })
-      
-      // Also clear any stuck dialog content
-      const contents = document.querySelectorAll('[data-radix-dialog-content]')
-      contents.forEach(content => {
-        if (content.parentNode) {
-          content.parentNode.removeChild(content)
-        }
-      })
-      
-      // Remove the safety class after cleanup
-      setTimeout(() => {
-        document.body.classList.remove('no-overlay')
-      }, 100)
     }
   }, [isHydrated])
+
+  // Save search sources setting
+  const saveSearchSources = async () => {
+    setIsSavingSearchSources(true)
+    try {
+      const response = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ searchSources }),
+      })
+      if (response.ok) {
+        const result = await response.json()
+        setSettings(result.settings)
+        setSettingsLoaded(true)
+        alert('Zdroje vyhľadávania boli uložené')
+      } else {
+        const error = await response.json()
+        alert(`Chyba pri ukladaní: ${error.error}`)
+      }
+    } catch (error) {
+      console.error('Error saving search sources:', error)
+      alert('Chyba pri ukladaní zdrojov vyhľadávania')
+    } finally {
+      setIsSavingSearchSources(false)
+    }
+  }
 
   // Handle company form submission
   const handleCompanySubmit = async () => {
@@ -290,6 +293,8 @@ export default function AdminDashboard() {
   const [isSavingPrice, setIsSavingPrice] = useState(false)
   const [adminEmailValue, setAdminEmailValue] = useState("")
   const [isSavingAdminEmail, setIsSavingAdminEmail] = useState(false)
+  const [searchSources, setSearchSources] = useState<string[]>(["contacts", "companies"]) // default both
+  const [isSavingSearchSources, setIsSavingSearchSources] = useState(false)
 
   // Load transactions data from API
   const loadSearchData = async (currentPage = page) => {
@@ -739,6 +744,9 @@ export default function AdminDashboard() {
         if (result.settings) {
           setPriceValue(result.settings.price?.toString() || "4.90")
           setAdminEmailValue(result.settings.adminEmail || "")
+          if (Array.isArray(result.settings.searchSources)) {
+            setSearchSources(result.settings.searchSources)
+          }
         }
       } else {
         console.error('Failed to load settings')
@@ -1121,6 +1129,7 @@ export default function AdminDashboard() {
                       </Button>
                     </div>
                   </div>
+                  
                 </CardContent>
               </Card>
 
@@ -1958,59 +1967,24 @@ export default function AdminDashboard() {
           {/* Settings Section */}
           {activeSection === "settings" && (
             <div>
-              <div className="flex items-center space-x-2 mb-4">
-                <Settings className="h-5 w-5 text-[#ff9500]" />
-                <h2 className="text-xl font-semibold">Nastavenia</h2>
-              </div>
-
-              {/* Settings Card with Price and Admin Email side by side */}
-              <Card className="bg-[#1e1e1e] border-[#2d2d2d] mb-6">
+              <Card className="bg-[#1e1e1e] border-[#2d2d2d]">
                 <CardContent className="p-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                     {/* Price Setting */}
                     <div>
                       <h3 className="text-lg font-semibold text-white mb-4">Cenové nastavenia</h3>
                       <div className="max-w-md">
-                        <Label htmlFor="price" className="text-white mb-2 block">
-                          Cena služby (€)
-                        </Label>
+                        <Label htmlFor="price" className="text-white mb-2 block">Cena služby (€)</Label>
                         <div className="flex space-x-3">
-                          <Input
-                            id="price"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={priceValue}
-                            onChange={(e) => setPriceValue(e.target.value)}
-                            className="bg-white text-gray-900 border-gray-300 focus:border-[#ff9500] focus:ring-[#ff9500]"
-                            placeholder="4.90"
-                          />
-                          <Button
-                            onClick={savePrice}
-                            disabled={isSavingPrice || settingsLoading}
-                            className="bg-[#ff9500] hover:bg-[#ffb84d] text-black font-semibold px-6"
-                          >
-                            {isSavingPrice ? (
-                              <>
-                                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                                Ukládá...
-                              </>
-                            ) : (
-                              <>
-                                <Save className="h-4 w-4 mr-2" />
-                                Uložiť
-                              </>
-                            )}
+                          <Input id="price" type="number" step="0.01" min="0" value={priceValue} onChange={(e) => setPriceValue(e.target.value)} className="bg-white text-gray-900 border-gray-300 focus:border-[#ff9500] focus:ring-[#ff9500]" placeholder="4.90" />
+                          <Button onClick={savePrice} disabled={isSavingPrice || settingsLoading} className="bg-[#ff9500] hover:bg-[#ffb84d] text-black font-semibold px-6">
+                            {isSavingPrice ? (<span className="flex items-center"><RefreshCw className="h-4 w-4 mr-2 animate-spin" />Ukladám…</span>) : 'Uložiť'}
                           </Button>
                         </div>
-                        <p className="text-gray-400 text-sm mt-2">
-                          Táto cena sa použije vo všetkých častiach aplikácie kde sa zobrazuje cena služby.
-                        </p>
+                        <p className="text-gray-400 text-sm mt-2">Táto cena sa použije vo všetkých častiach aplikácie kde sa zobrazuje cena služby.</p>
                         {settings && settings.price && (
                           <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-md">
-                            <p className="text-blue-400 text-sm">
-                              Aktuálna cena: €{settings.price}
-                            </p>
+                            <p className="text-blue-400 text-sm">Aktuálna cena: €{settings.price}</p>
                           </div>
                         )}
                       </div>
@@ -2018,53 +1992,42 @@ export default function AdminDashboard() {
 
                     {/* Admin Email Setting */}
                     <div>
-                      <h3 className="text-lg font-semibold text-white mb-4 flex items-center">
-                        <Mail className="h-5 w-5 mr-2 text-[#ff9500]" />
-                        Administrátorské nastavenia
-                      </h3>
+                      <h3 className="text-lg font-semibold text-white mb-4 flex items-center"><Mail className="h-5 w-5 mr-2 text-[#ff9500]" />Administrátorské nastavenia</h3>
                       <div className="max-w-md">
-                        <Label htmlFor="adminEmail" className="text-white mb-2 block">
-                          Admin e-mail
-                        </Label>
+                        <Label htmlFor="adminEmail" className="text-white mb-2 block">Admin e-mail</Label>
                         <div className="flex space-x-3">
-                          <Input
-                            id="adminEmail"
-                            type="email"
-                            value={adminEmailValue}
-                            onChange={(e) => setAdminEmailValue(e.target.value)}
-                            className="bg-white text-gray-900 border-gray-300 focus:border-[#ff9500] focus:ring-[#ff9500]"
-                            placeholder="admin@example.com"
-                          />
-                          <Button
-                            onClick={saveAdminEmail}
-                            disabled={isSavingAdminEmail || settingsLoading}
-                            className="bg-[#ff9500] hover:bg-[#ffb84d] text-black font-semibold px-6"
-                          >
-                            {isSavingAdminEmail ? (
-                              <>
-                                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                                Ukládá...
-                              </>
-                            ) : (
-                              <>
-                                <Save className="h-4 w-4 mr-2" />
-                                Uložiť
-                              </>
-                            )}
+                          <Input id="adminEmail" type="email" value={adminEmailValue} onChange={(e) => setAdminEmailValue(e.target.value)} className="bg-white text-gray-900 border-gray-300 focus:border-[#ff9500] focus:ring-[#ff9500]" placeholder="admin@example.com" />
+                          <Button onClick={saveAdminEmail} disabled={isSavingAdminEmail || settingsLoading} className="bg-[#ff9500] hover:bg-[#ffb84d] text-black font-semibold px-6">
+                            {isSavingAdminEmail ? (<span className="flex items-center"><RefreshCw className="h-4 w-4 mr-2 animate-spin" />Ukladám…</span>) : 'Uložiť'}
                           </Button>
                         </div>
-                        <p className="text-gray-400 text-sm mt-2">
-                          Tento e-mail sa použije pre admin notifikácie a dôležité správy o systéme.
-                        </p>
+                        <p className="text-gray-400 text-sm mt-2">Tento e-mail sa použije pre admin notifikácie a dôležité správy o systéme.</p>
                         {settings && settings.adminEmail && (
                           <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-md">
-                            <p className="text-blue-400 text-sm">
-                              Aktuálny admin e-mail: {settings.adminEmail}
-                            </p>
+                            <p className="text-blue-400 text-sm">Aktuálny admin e-mail: {settings.adminEmail}</p>
                           </div>
                         )}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Search sources */}
+                  <div className="mt-10">
+                    <h3 className="text-lg font-semibold text-white mb-4">Zdroje vyhľadávania</h3>
+                    <p className="text-sm text-gray-400 mb-3">Vyberte, v ktorých tabuľkách sa má vyhľadávať telefónne číslo.</p>
+                    <div className="flex items-center gap-6 mb-4">
+                      <label className="flex items-center gap-2 text-white">
+                        <input type="checkbox" checked={searchSources.includes('contacts')} onChange={(e) => setSearchSources(prev => e.target.checked ? Array.from(new Set([...prev, 'contacts'])) : prev.filter(s => s !== 'contacts'))} />
+                        Kontakty
+                      </label>
+                      <label className="flex items-center gap-2 text-white">
+                        <input type="checkbox" checked={searchSources.includes('companies')} onChange={(e) => setSearchSources(prev => e.target.checked ? Array.from(new Set([...prev, 'companies'])) : prev.filter(s => s !== 'companies'))} />
+                        Spoločnosti
+                      </label>
+                    </div>
+                    <Button onClick={saveSearchSources} disabled={isSavingSearchSources || settingsLoading} className="bg-[#ff9500] hover:bg-[#ffb84d] text-black font-semibold px-6">
+                      {isSavingSearchSources ? (<span className="flex items-center"><RefreshCw className="h-4 w-4 mr-2 animate-spin" />Ukladám…</span>) : 'Uložiť'}
+                    </Button>
                   </div>
                 </CardContent>
               </Card>

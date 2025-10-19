@@ -1,0 +1,10 @@
+phone_number;first_name;last_name;city
+421465422206;Anna;Měrková;Prievidza
+421239037301;Alena;Padychová;
+421417244850;Anton;Chupáň;
+421553810199;Maroš;Bočkoráš;
+421326496982;Marta;Kadlečíková;Trenčianske Stankovce
+421239036351;Eva;Beníčková;
+421553967176;Ivana;Leitner;
+421524467145;Alena;Farkašová;Vysoké Tatry
+421357780320;Anton;Farkas;Sokolce

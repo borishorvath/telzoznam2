@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Deployment Status Checker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        a {
+            color: #007bff;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Deployment Status Checker</h1>
+        
+        <div class="status info">
+            <h2>Latest Commit Information</h2>
+            <p><strong>Commit:</strong> 6f5a9f2 - "Force rebuild v2.3: Add indicator to main page"</p>
+            <p><strong>Status:</strong> Pushed to GitHub successfully</p>
+        </div>
+        
+        <div class="status warning">
+            <h2>Deployment Status</h2>
+            <p>Vercel should automatically deploy your changes. If you don't see the updates within a few minutes, try these steps:</p>
+            <ol>
+                <li>Refresh the page several times</li>
+                <li>Check your Vercel dashboard: <a href="https://vercel.com/dashboard" target="_blank">https://vercel.com/dashboard</a></li>
+                <li>Verify that your GitHub repository is properly connected to Vercel</li>
+                <li>Check the deployment logs in your Vercel dashboard</li>
+            </ol>
+        </div>
+        
+        <div class="status success">
+            <h2>What to Look For</h2>
+            <p>When the deployment is successful, you should see:</p>
+            <ul>
+                <li>Updated color scheme with the new OKLCH values</li>
+                <li>Semi-transparent header with backdrop blur effect</li>
+                <li>Improved text contrast in buttons and dialogs</li>
+                <li>Consistent appearance between localhost and production</li>
+            </ul>
+        </div>
+        
+        <div style="margin-top: 20px; text-align: center;">
+            <a href="https://telzoznam.vercel.app" target="_blank">
+                <button style="padding: 10px 20px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                    Visit Your Deployed Site
+                </button>
+            </a>
+        </div>
+    </div>
+</body>
+</html>

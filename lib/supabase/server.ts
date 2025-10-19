@@ -1,0 +1,26 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+// Server-side Supabase client factory.
+// - Default: uses anon key (safe for RLS-protected reads)
+// - Elevated: uses service role key ONLY on the server (never expose to client)
+// Usage in route handlers: const supabase = getServerSupabase()
+// For admin tasks (imports, backfills): const supabaseAdmin = getServiceRoleSupabase()
+
+export function getServerSupabase(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !anon) {
+    throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  }
+  return createClient(url, anon)
+}
+
+export function getServiceRoleSupabase(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !serviceRole) {
+    throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
+  }
+  // IMPORTANT: Use this ONLY server-side (e.g., in API routes, scripts). This bypasses RLS.
+  return createClient(url, serviceRole)
+}

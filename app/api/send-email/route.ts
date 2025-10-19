@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
       number: null as string | null,
       websites: null as string[] | null,
     };
+    let source: 'contacts' | 'companies' | 'unknown' = 'unknown'
 
     // If we have a searchId, retrieve the owner information from the database
     if (searchId) {
@@ -62,49 +63,200 @@ export async function POST(request: NextRequest) {
         }
       } else if (userSearchRecord && userSearchRecord.phone_number) {
         if (process.env.NODE_ENV === 'development') {
-          console.log('Found user search record with phone number, looking up in companies table:', userSearchRecord.phone_number);
+          console.log('Found user search record with phone number, looking up in contacts/companies:', userSearchRecord.phone_number);
         }
-        
-        // Look up the info from companies table using multi-value phone logic
+
         const normalize = (v: string) => (v || '').replace(/\D+/g, '')
-        const searchPatterns = createPhoneSearchPatterns(userSearchRecord.phone_number);
-        let companyRow: any = null;
-        for (const pattern of searchPatterns) {
-          const normalizedPattern = normalize(pattern);
-          if (!normalizedPattern) continue;
-          const { data, error: dbError } = await supabase
-            .from('companies')
-            .select('company, city, zip, street, number, phone, www')
-            .ilike('phone', `%${normalizedPattern}%`);
-          if (dbError) continue;
-          const candidate = (data || []).find(row => {
-            const parts = String(row.phone || '')
-              .split(',')
-              .map((s: string) => normalize(s).trim())
-              .filter(Boolean)
-            return parts.includes(normalizedPattern)
-          })
-          if (candidate) { companyRow = candidate; break; }
+        const patterns = createPhoneSearchPatterns(userSearchRecord.phone_number);
+        const buildVariants = (np: string) => {
+          const vars = new Set<string>()
+          vars.add(np)
+          if (np.startsWith('421')) {
+            const local = np.slice(3)
+            vars.add(local)
+            if (!local.startsWith('0')) vars.add('0' + local)
+          }
+          if (np.startsWith('0')) vars.add(np.slice(1))
+          return Array.from(vars)
         }
-        if (companyRow) {
+
+        // 1) Try contacts first
+        let contactRow: any = null
+        for (const p of patterns) {
+          const np = normalize(p)
+          if (!np) continue
+          const suffixLengths = [12,11,10,9,8,7,6,5]
+          let candidates: any[] = []
+          for (const L of suffixLengths) {
+            const sfx = np.length >= L ? np.slice(-L) : ''
+            if (!sfx) continue
+            const { data } = await supabase
+              .from('contacts')
+              .select('id, phone_contact, first_name, last_name, city')
+              .ilike('phone_contact', `%${sfx}%`)
+              .limit(200)
+            if (data && data.length) candidates = candidates.concat(data)
+            const exactSfx = (candidates || []).find(row => {
+              const tokens = String(row.phone_contact || '').split(/\D+/).filter(Boolean)
+              const normTokens = tokens.map(t => normalize(t)).filter(t => t.length >= 5)
+              const variants = buildVariants(np)
+              return normTokens.some(tok => variants.includes(tok))
+            })
+            if (exactSfx) { contactRow = exactSfx; break }
+          }
+          if (!contactRow) {
+            const interleaved = `%${np.split('').join('%')}%`
+            const { data } = await supabase
+              .from('contacts')
+              .select('id, phone_contact, first_name, last_name, city')
+              .ilike('phone_contact', interleaved)
+              .limit(500)
+            const exact = (data || []).find(row => {
+              const tokens = String(row.phone_contact || '').split(/\D+/).filter(Boolean)
+              const normTokens = tokens.map(t => normalize(t)).filter(t => t.length >= 5)
+              const variants = buildVariants(np)
+              return normTokens.some(tok => variants.includes(tok))
+            })
+            if (exact) { contactRow = exact }
+          }
+          if (contactRow) break
+        }
+        if (contactRow) {
           ownerInfo = {
-            firstName: companyRow.company || "",
-            lastName: "",
-            city: companyRow.city || undefined,
-            zip: companyRow.zip || null,
-            street: companyRow.street || null,
-            number: companyRow.number || null,
-            websites: typeof companyRow.www === 'string'
-              ? (companyRow.www || '')
-                  .split(',')
-                  .map((s: string) => s.trim())
-                  .filter((s: string) => s.length > 0)
-              : Array.isArray(companyRow.www)
-                ? (companyRow.www as string[]).map(s => s.trim()).filter(Boolean)
-                : null,
-          };
-          if (process.env.NODE_ENV === 'development') {
-            console.log('Found company info:', companyRow);
+            firstName: contactRow.first_name || '',
+            lastName: contactRow.last_name || '-',
+            city: contactRow.city || undefined,
+            zip: null,
+            street: null,
+            number: null,
+            websites: null,
+          }
+          source = 'contacts'
+        } else {
+          // 2) Fallback to companies
+          let companyRow: any = null
+          for (const pattern of patterns) {
+            const np = normalize(pattern)
+            if (!np) continue
+            const suffixLengths = [12,11,10,9,8,7,6,5]
+            let candidates: any[] = []
+            for (const L of suffixLengths) {
+              const sfx = np.length >= L ? np.slice(-L) : ''
+              if (!sfx) continue
+              const { data } = await supabase
+                .from('companies')
+                .select('company, city, zip, street, number, phone, www')
+                .ilike('phone', `%${sfx}%`)
+                .limit(200)
+              if (data && data.length) candidates = candidates.concat(data)
+              const exactSfx = (candidates || []).find(row => {
+                const tokens = String(row.phone || '').split(/\D+/).filter(Boolean)
+                const normTokens = tokens.map(t => normalize(t)).filter(t => t.length >= 5)
+                const variants = buildVariants(np)
+                return normTokens.some(tok => variants.includes(tok))
+              })
+              if (exactSfx) { companyRow = exactSfx; break }
+            }
+            if (!companyRow) {
+              const interleaved = `%${np.split('').join('%')}%`
+              const { data } = await supabase
+                .from('companies')
+                .select('company, city, zip, street, number, phone, www')
+                .ilike('phone', interleaved)
+                .limit(500)
+              const interExact = (data || []).find(row => {
+                const tokens = String(row.phone || '').split(/\D+/).filter(Boolean)
+                const normTokens = tokens.map(t => normalize(t)).filter(t => t.length >= 5)
+                const variants = buildVariants(np)
+                return normTokens.some(tok => variants.includes(tok))
+              })
+              if (interExact) { companyRow = interExact }
+            }
+            if (companyRow) break
+          }
+          if (companyRow) {
+            ownerInfo = {
+              firstName: companyRow.company || "",
+              lastName: "",
+              city: companyRow.city || undefined,
+              zip: companyRow.zip || null,
+              street: companyRow.street || null,
+              number: companyRow.number || null,
+              websites: typeof companyRow.www === 'string'
+                ? (companyRow.www || '')
+                    .split(',')
+                    .map((s: string) => s.trim())
+                    .filter((s: string) => s.length > 0)
+                : Array.isArray(companyRow.www)
+                  ? (companyRow.www as string[]).map(s => s.trim()).filter(Boolean)
+                  : null,
+            };
+            source = 'companies'
+            if (process.env.NODE_ENV === 'development') {
+              console.log('Found company info:', companyRow);
+            }
+          }
+
+          // 3) Final rescue: strict normalization full-table scan
+          if (!contactRow && !companyRow) {
+            const mainNp = normalize(String(userSearchRecord.phone_number))
+            const variants = buildVariants(mainNp)
+
+            // Contacts scan (up to 5000)
+            const { data: allContacts } = await supabase
+              .from('contacts')
+              .select('id, phone_contact, first_name, last_name, city')
+              .limit(5000)
+            const exactCt = (allContacts || []).find(row => {
+              const raw = String(row.phone_contact || '')
+              const tokens = raw.split(/\D+/).filter(Boolean)
+              const normalizedTokens = tokens.map((t: string) => normalize(t)).filter((t: string) => t.length >= 5)
+              return normalizedTokens.some(tok => variants.includes(tok))
+            })
+            if (exactCt) {
+              contactRow = exactCt
+              ownerInfo = {
+                firstName: contactRow.first_name || (contactRow.last_name ? 'Unknown' : ''),
+                lastName: contactRow.last_name || '-',
+                city: contactRow.city || undefined,
+                zip: null,
+                street: null,
+                number: null,
+                websites: null,
+              }
+              source = 'contacts'
+            }
+
+            // Companies scan (only if still not found)
+            if (!contactRow) {
+              const { data: allCompanies } = await supabase
+                .from('companies')
+                .select('company, city, zip, street, number, phone, www')
+                .limit(5000)
+              const exactC = (allCompanies || []).find(row => {
+                const raw = String(row.phone || '')
+                const tokens = raw.split(/\D+/).filter(Boolean)
+                const normalizedTokens = tokens.map((t: string) => normalize(t)).filter((t: string) => t.length >= 5)
+                return normalizedTokens.some(tok => variants.includes(tok))
+              })
+              if (exactC) {
+                companyRow = exactC
+                ownerInfo = {
+                  firstName: companyRow.company || "",
+                  lastName: "",
+                  city: companyRow.city || undefined,
+                  zip: companyRow.zip || null,
+                  street: companyRow.street || null,
+                  number: companyRow.number || null,
+                  websites: typeof companyRow.www === 'string'
+                    ? (companyRow.www || '').split(',').map((s: string) => s.trim()).filter((s: string) => s.length > 0)
+                    : Array.isArray(companyRow.www)
+                      ? (companyRow.www as string[]).map(s => s.trim()).filter(Boolean)
+                      : null,
+                }
+                source = 'companies'
+              }
+            }
           }
         }
       } else {
@@ -116,12 +268,97 @@ export async function POST(request: NextRequest) {
       if (process.env.NODE_ENV === 'development') {
         console.log('No searchId provided, using demo data');
       }
+      // Perform lookup using the provided phoneNumber directly
+      const supabase = getServiceRoleSupabase();
+      const normalize = (v: string) => (v || '').replace(/\D+/g, '')
+      const patterns = createPhoneSearchPatterns(phoneNumber);
+      const buildVariants = (np: string) => {
+        const vars = new Set<string>()
+        vars.add(np)
+        if (np.startsWith('421')) {
+          const local = np.slice(3)
+          vars.add(local)
+          if (!local.startsWith('0')) vars.add('0' + local)
+        }
+        if (np.startsWith('0')) vars.add(np.slice(1))
+        return Array.from(vars)
+      }
+      let contactRow: any = null, companyRow: any = null
+      // Contacts
+      for (const p of patterns) {
+        const np = normalize(p)
+        if (!np) continue
+        const { data } = await supabase
+          .from('contacts')
+          .select('id, phone_contact, first_name, last_name, city')
+          .ilike('phone_contact', `%${np.slice(-6)}%`)
+          .limit(500)
+        const exact = (data || []).find(row => {
+          const tokens = String(row.phone_contact || '').split(/\D+/).filter(Boolean)
+          const normTokens = tokens.map(t => normalize(t)).filter(t => t.length >= 5)
+          const variants = buildVariants(np)
+          return normTokens.some(tok => variants.includes(tok))
+        })
+        if (exact) { contactRow = exact; break }
+      }
+      if (contactRow) {
+        ownerInfo = {
+          firstName: contactRow.first_name || '',
+          lastName: contactRow.last_name || '-',
+          city: contactRow.city || undefined,
+          zip: null,
+          street: null,
+          number: null,
+          websites: null,
+        }
+        source = 'contacts'
+      } else {
+        // Companies
+        for (const p of patterns) {
+          const np = normalize(p)
+          if (!np) continue
+          const { data } = await supabase
+            .from('companies')
+            .select('company, city, zip, street, number, phone, www')
+            .ilike('phone', `%${np.slice(-6)}%`)
+            .limit(500)
+          const exact = (data || []).find(row => {
+            const tokens = String(row.phone || '').split(/\D+/).filter(Boolean)
+            const normTokens = tokens.map(t => normalize(t)).filter(t => t.length >= 5)
+            const variants = buildVariants(np)
+            return normTokens.some(tok => variants.includes(tok))
+          })
+          if (exact) { companyRow = exact; break }
+        }
+        if (companyRow) {
+          ownerInfo = {
+            firstName: companyRow.company || '',
+            lastName: '',
+            city: companyRow.city || undefined,
+            zip: companyRow.zip || null,
+            street: companyRow.street || null,
+            number: companyRow.number || null,
+            websites: typeof companyRow.www === 'string'
+              ? (companyRow.www || '').split(',').map((s: string) => s.trim()).filter((s: string) => s.length > 0)
+              : Array.isArray(companyRow.www)
+                ? (companyRow.www as string[]).map(s => s.trim()).filter(Boolean)
+                : null,
+          }
+          source = 'companies'
+        }
+      }
     }
 
     // Ensure required owner fields are present for email template validation
+    // Derive a usable name: if firstName is missing but lastName exists, move lastName into firstName
+    const computedFirst = ownerInfo.firstName && ownerInfo.firstName.trim()
+      ? ownerInfo.firstName
+      : (ownerInfo.lastName && ownerInfo.lastName.trim() && ownerInfo.lastName !== '-' ? ownerInfo.lastName : 'Unknown')
+    const computedLast = ownerInfo.lastName && ownerInfo.lastName.trim() && ownerInfo.lastName !== '-' ? ownerInfo.lastName : '-'
+
     const safeOwnerInfo = {
-      firstName: ownerInfo.firstName && ownerInfo.firstName.trim() ? ownerInfo.firstName : 'Unknown',
-      lastName: ownerInfo.lastName && ownerInfo.lastName.trim() ? ownerInfo.lastName : '-',
+      firstName: computedFirst,
+      lastName: computedLast,
       city: ownerInfo.city,
       zip: ownerInfo.zip ?? null,
       street: ownerInfo.street ?? null,
@@ -129,8 +366,8 @@ export async function POST(request: NextRequest) {
       websites: ownerInfo.websites ?? null,
     }
 
-    // Send the owner information email with proper language
-    await sendOwnerInfoEmail(email, phoneNumber, safeOwnerInfo, language || 'sk');
+    // Send the owner information email with proper language and source-specific template tweaks
+    await sendOwnerInfoEmail(email, phoneNumber, safeOwnerInfo, language || 'sk', source);
     
     // Optionally, send a payment confirmation email as well
     if (orderNumber) {

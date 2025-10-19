@@ -36,7 +36,8 @@ export async function sendOwnerInfoEmail(
     number?: string | null;
     websites?: string[] | string | null;
   },
-  language: 'en' | 'sk' = 'sk'
+  language: 'en' | 'sk' = 'sk',
+  source: 'contacts' | 'companies' | 'unknown' = 'unknown'
 ) {
   try {
     // Validate email address
@@ -44,9 +45,9 @@ export async function sendOwnerInfoEmail(
       throw new Error(`Invalid email address provided: ${email}`);
     }
     
-    // Validate owner info
-    if (!ownerInfo.firstName || !ownerInfo.lastName) {
-      throw new Error('Owner first name and last name are required');
+    // Validate owner info (allow missing lastName for companies/contacts)
+    if (!ownerInfo.firstName) {
+      throw new Error('Owner name is required');
     }
     
     // Email translations
@@ -59,7 +60,9 @@ export async function sendOwnerInfoEmail(
         detailsTitle: 'Phone Number Details',
         phoneLabel: 'Phone Number',
         ownerLabel: 'Owner Name',
+        companyOwnerLabel: 'Company Name',
         detailsLineLabel: 'Company Details',
+        contactDetailsLabel: 'City',
         websiteLabel: 'Website',
         thankYou: 'Thank you for using our service!',
         footer: ' 2025 PhoneFinder. All rights reserved.',
@@ -73,7 +76,9 @@ export async function sendOwnerInfoEmail(
         detailsTitle: 'Detaily telefónneho čísla',
         phoneLabel: 'Telefónne číslo',
         ownerLabel: 'Meno majiteľa',
+        companyOwnerLabel: 'Názov firmy',
         detailsLineLabel: 'Detaily firmy',
+        contactDetailsLabel: 'Mesto',
         websiteLabel: 'Webstránka',
         thankYou: 'Ďakujeme, že používate našu službu!',
         footer: ' 2025 PhoneFinder. Všetky práva vyhradené.',
@@ -107,6 +112,9 @@ export async function sendOwnerInfoEmail(
       ownerInfo.zip || ''
     ].filter(Boolean);
     const addressLine = addressParts.join(' ');
+    const ownerLabelToShow = source === 'companies' ? t.companyOwnerLabel : t.ownerLabel;
+    const detailsLabelToShow = source === 'contacts' ? t.contactDetailsLabel : t.detailsLineLabel;
+    const detailsValueToShow = source === 'contacts' ? (ownerInfo.city || '') : addressLine;
 
     // Normalize websites to an array of strings and ensure proper URL
     const normalizeUrl = (u: string) => (u.startsWith('http://') || u.startsWith('https://') ? u : `https://${u}`);
@@ -115,6 +123,63 @@ export async function sendOwnerInfoEmail(
       : (typeof ownerInfo.websites === 'string' && ownerInfo.websites.trim().length > 0
           ? ownerInfo.websites.split(/[\s,;]+/).filter(Boolean)
           : []);
+
+    // Prepare source-specific card blocks
+    const cardHtmlContacts = `
+      <div style="background-color: #2d2d2d; border: 1px solid #404040; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
+        <h3 style="font-size: 18px; font-weight: bold; color: #ffffff; margin-top: 0; margin-bottom: 16px;">${t.detailsTitle}</h3>
+        <div style="margin-bottom: 12px;">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.phoneLabel}</p>
+          <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${phoneNumber}</p>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.ownerLabel}</p>
+          <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${displayOwnerName}</p>
+        </div>
+        <div style="margin-bottom: 0;">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.contactDetailsLabel}</p>
+          <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${ownerInfo.city || ''}</p>
+        </div>
+      </div>
+    `
+    const cardHtmlCompanies = `
+      <div style="background-color: #2d2d2d; border: 1px solid #404040; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
+        <h3 style="font-size: 18px; font-weight: bold; color: #ffffff; margin-top: 0; margin-bottom: 16px;">${t.detailsTitle}</h3>
+        <div style="margin-bottom: 12px;">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.phoneLabel}</p>
+          <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${phoneNumber}</p>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.companyOwnerLabel}</p>
+          <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${displayOwnerName}</p>
+        </div>
+        <div style="margin-bottom: ${websitesArr.length ? '12px' : '0'};">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.detailsLineLabel}</p>
+          <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${addressLine}</p>
+        </div>
+        ${websitesArr.length ? `
+        <div style="margin-bottom: 0;">
+          <p style="color: #666666; margin: 0; font-size: 14px;">${t.websiteLabel}</p>
+          ${websitesArr.map(w => `<p style="margin: 4px 0 0; font-size: 16px;"><a href="${normalizeUrl(w)}" style="color: #ff9500; text-decoration: none;">${w}</a></p>`).join('')}
+        </div>
+        ` : ''}
+      </div>
+    `
+    const cardHtml = source === 'contacts' ? cardHtmlContacts : cardHtmlCompanies
+
+    const textCardContacts = `
+${t.phoneLabel}: ${phoneNumber}
+${t.ownerLabel}: ${displayOwnerName}
+${t.contactDetailsLabel}: ${ownerInfo.city || ''}
+`
+    const textCardCompanies = `
+${t.phoneLabel}: ${phoneNumber}
+${t.companyOwnerLabel}: ${displayOwnerName}
+${t.detailsLineLabel}: ${addressLine}
+${websitesArr.length ? `${t.websiteLabel}:\n${websitesArr.map(w => `- ${w}`).join('\n')}` : ''}
+`
+
+    const textCard = source === 'contacts' ? textCardContacts : textCardCompanies
 
     const { data, error } = await resendClient.emails.send({
       from: fromEmail,
@@ -154,32 +219,7 @@ export async function sendOwnerInfoEmail(
                 ${t.message}
               </p>
               
-              <!-- Owner Information Card -->
-              <div style="background-color: #2d2d2d; border: 1px solid #404040; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-                <h3 style="font-size: 18px; font-weight: bold; color: #ffffff; margin-top: 0; margin-bottom: 16px;">${t.detailsTitle}</h3>
-                
-                <div style="margin-bottom: 12px;">
-                  <p style="color: #666666; margin: 0; font-size: 14px;">${t.phoneLabel}</p>
-                  <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${phoneNumber}</p>
-                </div>
-                
-                <div style="margin-bottom: 12px;">
-                  <p style="color: #666666; margin: 0; font-size: 14px;">${t.ownerLabel}</p>
-                  <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${displayOwnerName}</p>
-                </div>
-
-                <div style="margin-bottom: ${websitesArr.length ? '12px' : '0'};">
-                  <p style="color: #666666; margin: 0; font-size: 14px;">${t.detailsLineLabel}</p>
-                  <p style="color: #ffffff; margin: 4px 0 0; font-size: 16px; font-weight: bold;">${addressLine}</p>
-                </div>
-
-                ${websitesArr.length ? `
-                <div style="margin-bottom: 0;">
-                  <p style="color: #666666; margin: 0; font-size: 14px;">${t.websiteLabel}</p>
-                  ${websitesArr.map(w => `<p style="margin: 4px 0 0; font-size: 16px;"><a href="${normalizeUrl(w)}" style="color: #ff9500; text-decoration: none;">${w}</a></p>`).join('')}
-                </div>
-                ` : ''}
-              </div>
+              ${cardHtml}
               
               <p style="color: #b3b3b3; margin-bottom: 0; line-height: 1.5;">
                 ${t.thankYou}
@@ -206,11 +246,7 @@ ${t.greeting}
 
 ${t.message}
 
-${t.phoneLabel}: ${phoneNumber}
-${t.ownerLabel}: ${displayOwnerName}
-
-${t.detailsLineLabel}: ${addressLine}
-${websitesArr.length ? `${t.websiteLabel}:\n${websitesArr.map(w => `- ${w}`).join('\n')}` : ''}
+${textCard}
 
 ${t.thankYou}
 

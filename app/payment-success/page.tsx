@@ -24,6 +24,11 @@ const translations = {
     newSearch: "Start New Search",
     downloadReceipt: "Download Receipt",
     copyright: "© 2025 PhoneFinder. All rights reserved.",
+    sendingEmail: "Sending owner information to your email...",
+    emailSentSuccess: "Owner information has been sent to your email!",
+    failedToSendEmail: "Failed to send email",
+    tryAgain: "Try Again",
+    retrying: "Retrying...",
   },
   sk: {
     title: "Platba úspešná!",
@@ -41,6 +46,11 @@ const translations = {
     newSearch: "Začať nové vyhľadávanie",
     downloadReceipt: "Stiahnuť potvrdenie",
     copyright: "© 2025 PhoneFinder. Všetky práva vyhradené.",
+    sendingEmail: "Odosielame informácie o majiteľovi na váš e-mail...",
+    emailSentSuccess: "Informácie o majiteľovi boli odoslané na váš e-mail!",
+    failedToSendEmail: "E-mail sa nepodarilo odoslať",
+    tryAgain: "Skúsiť znova",
+    retrying: "Opakujem...",
   },
 }
 
@@ -277,7 +287,7 @@ export default function PaymentSuccessPage() {
                 {isSendingEmail && (
                   <div className="mt-4 p-3 bg-orange-500/10 border border-orange-500/30 rounded-md">
                     <p className="text-[#ff9500] text-center">
-                      Sending owner information to your email...
+                      {t.sendingEmail}
                     </p>
                   </div>
                 )}
@@ -285,7 +295,7 @@ export default function PaymentSuccessPage() {
                 {emailSent && (
                   <div className="mt-4 p-3 bg-green-500/10 border border-green-500/30 rounded-md">
                     <p className="text-green-500 text-center">
-                      Owner information has been sent to your email!
+                      {t.emailSentSuccess}
                     </p>
                   </div>
                 )}
@@ -293,7 +303,7 @@ export default function PaymentSuccessPage() {
                 {emailError && (
                   <div className="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-md">
                     <p className="text-red-500 text-center text-sm mb-2">
-                      Failed to send email: {emailError}
+                      {t.failedToSendEmail}: {emailError}
                     </p>
                     <Button
                       onClick={() => sendOwnerInfoEmail()}
@@ -302,7 +312,7 @@ export default function PaymentSuccessPage() {
                       className="w-full border-red-500 text-red-500 hover:bg-red-500/10"
                       disabled={isSendingEmail}
                     >
-                      {isSendingEmail ? 'Retrying...' : 'Try Again'}
+                      {isSendingEmail ? t.retrying : t.tryAgain}
                     </Button>
                   </div>
                 )}
@@ -352,9 +362,9 @@ export default function PaymentSuccessPage() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#1a1a1a] border-t border-[#2a2a2a] py-12">
+      <footer className={`${styles.border} border-t py-12 ${theme === 'dark' ? 'bg-[#1a1a1a]' : 'bg-[#fcfcfe]'}`}>
         <div className="container mx-auto px-4">
-          <div className="text-center text-[#666666]">
+          <div className={`text-center ${theme === 'dark' ? 'text-[#666666]' : 'text-[#7a7b8a]'}`}>
             <p>{t.copyright}</p>
           </div>
         </div>

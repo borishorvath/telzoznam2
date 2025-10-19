@@ -12,6 +12,7 @@ export interface Translations {
   heroSubtitle: string
 
   // Steps
+  stepsHeading: string
   step1Title: string
   step1Description: string
   step2Title: string
@@ -211,9 +212,10 @@ export const translations: Record<Language, Translations> = {
     heroSubtitle: "Discover the real name behind any phone number in just 3 simple steps",
 
     // Steps
+    stepsHeading: "Unknown number? Find out who called — instantly.",
     step1Title: "1. Submit your order",
     step1Description:
-      "Within 2 minutes of submission, we will find out the real name of the owner of the phone number.",
+      "Within 2 minutes, you'll get the caller's name, company, or other public information.",
     step2Title: "2. We will find out the owner's name",
     step2Description: "We will send you an email when we find the name (including payment instructions)",
     step3Title: "3. Pay via SMS",
@@ -414,21 +416,22 @@ export const translations: Record<Language, Translations> = {
     admin: "Admin",
 
     // Hero
-    heroTitle: "Volá ti neznáme číslo?\nZistíme, komu patrí",
-    heroSubtitle: "Objav skutočné meno za akýmkoľvek telefónnym číslom\nv 3 jednoduchých krokoch",
+    heroTitle: "Neznáme číslo? Zisti, kto ti volal – okamžite.",
+    heroSubtitle: "Odhaľ skutočné meno volajúceho z akéhokoľvek čísla – rýchlo, spoľahlivo a anonymne.",
 
     // Steps
+    stepsHeading: "Do 2 minút dostaneš meno, firmu alebo iné verejné údaje o volajúcom.",
     step1Title: "Odošli svoju objednávku",
-    step1Description: "Do 2 minút od odoslania zistíme skutočné meno majiteľa telefónneho čísla.",
-    step2Title: "My zistíme meno majiteľa",
+    step1Description: "Do 2 minút dostaneš meno, firmu alebo iné verejné údaje o volajúcom.",
+     step2Title: "My zistíme meno majiteľa",
     step2Description: "Starostlivo prehľadáme desiatky verejných zdrojov, aby sme zistili skutočné meno majiteľa telefónneho čísla.",
     step3Title: "Zaplať kartou alebo cez SMS",
     step3Description:
       "Platbu v hodnote 4,90 € môžeš vykonať buď kartou alebo cez SMS. Po zaplatení okamžite dostaneš meno majiteľa čísla e-mailom",
 
     // Form
-    formTitle: "Nájsť majiteľa telefonu",
-    formDescription: "Zadajte telefónne číslo a svoju e-mailovú adresu",
+    formTitle: "Zisti, kto volal",
+    formDescription: "Zadaj telefónne číslo a svoju e-mailovú adresu",
     phoneLabel: "Telefónne číslo",
     phonePlaceholder: "+421905123456",
     emailLabel: "E-mailová adresa",
@@ -438,7 +441,7 @@ export const translations: Record<Language, Translations> = {
     // Info Box
     infoTitle: "Rýchle & Spoľahlivé vyhľadávanie",
     infoDescription:
-      "Do pár sekúnd vám zistíme celé meno majiteľa hľadaného telefónneho čísla. Meno prehľadáme v desiatkach verejných zdrojov. Rýchlo a spoľahlivo.",
+      "Do 2 minút ti zistíme celé meno majiteľa hľadaného telefónneho čísla. Meno prehľadáme v desiatkach verejných zdrojov. Rýchlo a spoľahlivo.",
     trustBadge: "Dôveruje nám tisíce zákazníkov",
     fastSearch: "Rýchle vyhľadávanie",
     reliableSources: "Spoľahlivé zdroje",
@@ -474,7 +477,7 @@ export const translations: Record<Language, Translations> = {
     // Searching
     searchingTitle: "Prehľadávanie databázy",
     searchingSubtitle: "Hľadáme majiteľa tohto telefónneho čísla",
-    searchingStep1: "Pripájanie k databáze...",
+    searchingStep1: "Začíname hľadanie...",
     searchingStep2: "Prehľadávanie záznamov...",
     searchingStep3: "Overovanie informácií...",
     searchingStep4: "Prehľadávanie dokončené",

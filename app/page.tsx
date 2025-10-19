@@ -214,7 +214,7 @@ export default function PhoneLookupPage() {
 
   const t = useTranslations(language)
 
-  const searchSteps = [t.searchingStep1, t.searchingStep2, t.searchingStep3, t.searchingStep4]
+  const searchSteps = [t.searchingStep1, t.searchingStep2, t.searchingStep4]
 
   // Hydration check to prevent SSR/CSR mismatches
   useEffect(() => {
@@ -253,7 +253,7 @@ export default function PhoneLookupPage() {
             // Automatically proceed to payment instructions
             setTimeout(() => {
               setShowSearching(true)
-              setSearchStep(4)
+              setSearchStep(searchSteps.length - 1)
               setSearchResult("found")
               
               setTimeout(() => {
@@ -368,7 +368,7 @@ export default function PhoneLookupPage() {
       // Simulate the progressive steps for UI experience
       const searchInterval = setInterval(() => {
         setSearchStep((prev) => {
-          if (prev < 3) {
+          if (prev < searchSteps.length - 1) {
             return prev + 1
           } else {
             clearInterval(searchInterval)
@@ -393,7 +393,7 @@ export default function PhoneLookupPage() {
       // Handle network errors
       const searchInterval = setInterval(() => {
         setSearchStep((prev) => {
-          if (prev < 3) {
+          if (prev < searchSteps.length - 1) {
             return prev + 1
           } else {
             clearInterval(searchInterval)
@@ -868,7 +868,7 @@ export default function PhoneLookupPage() {
               </div>
             </div>
             <div className="space-y-4">
-              {[0, 1, 2, 3].map((step) => (
+              {searchSteps.map((label, step) => (
                 <div
                   key={step}
                   className={`flex items-center p-3 rounded-lg ${
@@ -891,14 +891,16 @@ export default function PhoneLookupPage() {
                       searchStep >= step ? styles.text : `${styles.textSecondary} text-gray-500`
                     }
                   >
-                    {searchSteps[step]}
+                    {label}
                   </span>
                 </div>
               ))}
             </div>
-            <p className={`text-center ${styles.textSecondary}`}>
-              {t.searchingProgress}
-            </p>
+            {searchResult === 'searching' && (
+              <p className={`text-center ${styles.textSecondary}`}>
+                {t.searchingProgress}
+              </p>
+            )}
             {searchResult === "found" && (
               <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-md">
                 <p className="text-green-500 text-center font-medium">
@@ -1273,7 +1275,7 @@ export default function PhoneLookupPage() {
           {/* Steps */}
           <section className="mb-16">
             <h2 className={`text-3xl font-bold text-center mb-12 whitespace-pre-line ${styles.text}`}>
-              {t.heroTitle}
+              {t.stepsHeading}
             </h2>
             <div className="grid md:grid-cols-3 gap-8">
               <div className={`p-6 rounded-lg ${styles.cardBg} ${styles.cardBorder} border`}>
